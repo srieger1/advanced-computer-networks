@@ -47,11 +47,13 @@ docker build -t acn-l5-taps:2026.10 .      # Toolchain-Image (einmalig)
 # alternativ das vorgebaute CI-Image:
 #   docker pull ghcr.io/srieger1/acn-l5-taps:2026.10
 #   docker tag ghcr.io/srieger1/acn-l5-taps:2026.10 acn-l5-taps:2026.10
-docker run -it --rm -v "$PWD":/taps-demo acn-l5-taps:2026.10
+docker run -it --rm --user "$(id -u):$(id -g)" -v "$PWD":/taps-demo acn-l5-taps:2026.10
 ```
 
 Sie sind jetzt in einem Ubuntu-24.04-Container mit CMake/Ninja/OpenSSL; das Repo ist unter
-`/taps-demo` gemountet (Änderungen dort landen auf dem Host — wichtig für Aufgabe 4).
+`/taps-demo` gemountet (Änderungen dort landen auf dem Host — wichtig für Aufgabe 4). Mit
+`--user` gehören alle Build-Artefakte **Ihrem** Benutzeraccount — ohne das Flag schreibt der
+Container als `root` ins Mount und Löschen auf dem Host wird mühsam.
 Im Container bauen Sie einmalig alles:
 
 ```bash
