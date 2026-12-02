@@ -43,6 +43,10 @@ git clone --recurse-submodules https://github.com/srieger1/taps-demo
 cd taps-demo
 
 docker build -t acn-l5-taps:2026.10 .      # Toolchain-Image (einmalig)
+# hängt der Image-Build (DNS/MTU): docker build --network=host -t acn-l5-taps:2026.10 .
+# alternativ das vorgebaute CI-Image:
+#   docker pull ghcr.io/srieger1/acn-l5-taps:2026.10
+#   docker tag ghcr.io/srieger1/acn-l5-taps:2026.10 acn-l5-taps:2026.10
 docker run -it --rm -v "$PWD":/taps-demo acn-l5-taps:2026.10
 ```
 
