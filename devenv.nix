@@ -5,6 +5,8 @@
   packages = with pkgs; [
     marp-cli
     chromium
+    # Labs L5/L6: ring_allreduce.py und incast.sh-Auswertung (iperf3-JSON)
+    python3
   ];
 
   # Node für Slidev (npx, siehe scripts.slidev)

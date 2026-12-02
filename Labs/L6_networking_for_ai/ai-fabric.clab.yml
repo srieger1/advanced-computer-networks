@@ -1,0 +1,201 @@
+# ACN Lab L6 — Networking for AI: Incast, Tail-Latency, ECN, ECMP (FRR)
+# Deploy:  containerlab deploy -t ai-fabric.clab.yml
+# Abbau:   containerlab destroy -t ai-fabric.clab.yml --cleanup
+# Doku:    labsheet.md
+#
+# Konventionen wie in L0–L2 (siehe Labs/README.md):
+# - Adressierung per `exec` (läuft nach dem Anlegen der Links), FRR macht nur Routing (BGP,
+#   `redistribute connected` → alle Host-Subnetze sind automatisch in der Fabric bekannt).
+# - bgpd wird nach dem Setzen der Adressen einmal neu gestartet (watchfrr respawnt),
+#   um das NHT-Race ("Waiting for NHT") zu vermeiden.
+# - NIEMALS `frrinit.sh restart` in einem Lab-Knoten (beendet PID 1 → Container-Neustart).
+# - Link-Impairments über `containerlab tools netem set …`.
+#
+# Topologie: 2 Leaves, 2 Spines, 8 GPU-Worker (w1–w8) + 1 Aggregator (agg).
+# Die Worker spielen das Collective: alle senden gleichzeitig an den Aggregator (Incast).
+#
+# Bandbreiten-Profil: 8 Worker × Host-Link, der Aggregator hängt an leaf1 mit nur
+# EINEM Link — 8 gleichzeitige Sender treffen auf einen 10-Gbit/s-Port → klassischer
+# Many-to-One-Incast (Puffer am Leaf-Port füllt sich, Loss/Tail-Latency).
+# Exakt die Situation aus der Vorlesung L13/L14.
+#
+# Adressschema: jedes Host-Link-Segment ist ein eigenes /24 (172.23.24.0–172.23.32.0),
+# Leaf-Spine-Links als /30 (10.0.x.x / 10.1.x.x — wie in L2).
+name: acn-l6-ai-fabric
+
+mgmt:
+  ipv4-subnet: 172.20.20.0/24
+  ipv6-subnet: ""
+
+topology:
+  nodes:
+    leaf1:
+      kind: linux
+      image: frrouting/frr:latest
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
+        - configs/leaf1.conf:/etc/frr/frr.conf
+      exec:
+        - ip addr add 10.0.1.2/30 dev eth1
+        - ip link set eth1 up
+        - ip addr add 10.0.2.2/30 dev eth2
+        - ip link set eth2 up
+        - ip addr add 172.23.24.1/24 dev eth3
+        - ip link set eth3 up
+        - ip addr add 172.23.25.1/24 dev eth4
+        - ip link set eth4 up
+        - ip addr add 172.23.26.1/24 dev eth5
+        - ip link set eth5 up
+        - ip addr add 172.23.27.1/24 dev eth6
+        - ip link set eth6 up
+        - ip addr add 172.23.28.1/24 dev eth7
+        - ip link set eth7 up
+        - sh -c "sleep 4; pkill bgpd || true"
+    leaf2:
+      kind: linux
+      image: frrouting/frr:latest
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
+        - configs/leaf2.conf:/etc/frr/frr.conf
+      exec:
+        - ip addr add 10.1.1.2/30 dev eth1
+        - ip link set eth1 up
+        - ip addr add 10.1.2.2/30 dev eth2
+        - ip link set eth2 up
+        - ip addr add 172.23.29.1/24 dev eth3
+        - ip link set eth3 up
+        - ip addr add 172.23.30.1/24 dev eth4
+        - ip link set eth4 up
+        - ip addr add 172.23.31.1/24 dev eth5
+        - ip link set eth5 up
+        - ip addr add 172.23.32.1/24 dev eth6
+        - ip link set eth6 up
+        - sh -c "sleep 4; pkill bgpd || true"
+    spine1:
+      kind: linux
+      image: frrouting/frr:latest
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
+        - configs/spine1.conf:/etc/frr/frr.conf
+      exec:
+        - ip addr add 10.0.1.1/30 dev eth1
+        - ip link set eth1 up
+        - ip addr add 10.1.1.1/30 dev eth2
+        - ip link set eth2 up
+        - sh -c "sleep 4; pkill bgpd || true"
+    spine2:
+      kind: linux
+      image: frrouting/frr:latest
+      binds:
+        - configs/daemons:/etc/frr/daemons
+        - configs/vtysh.conf:/etc/frr/vtysh.conf
+        - configs/spine2.conf:/etc/frr/frr.conf
+      exec:
+        - ip addr add 10.0.2.1/30 dev eth1
+        - ip link set eth1 up
+        - ip addr add 10.1.2.1/30 dev eth2
+        - ip link set eth2 up
+        - sh -c "sleep 4; pkill bgpd || true"
+    # GPU-Worker: alpine, kein FRR — Default-Route zum Leaf
+    w1:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      exec:
+        - apk add -q iperf3
+        - ip addr add 172.23.24.11/24 dev eth1
+        - ip link set eth1 up
+        - ip route add 172.23.0.0/16 via 172.23.24.1
+    w2:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      exec:
+        - apk add -q iperf3
+        - ip addr add 172.23.25.11/24 dev eth1
+        - ip link set eth1 up
+        - ip route add 172.23.0.0/16 via 172.23.25.1
+    w3:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      exec:
+        - apk add -q iperf3
+        - ip addr add 172.23.26.11/24 dev eth1
+        - ip link set eth1 up
+        - ip route add 172.23.0.0/16 via 172.23.26.1
+    w4:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      exec:
+        - apk add -q iperf3
+        - ip addr add 172.23.27.11/24 dev eth1
+        - ip link set eth1 up
+        - ip route add 172.23.0.0/16 via 172.23.27.1
+    w5:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      exec:
+        - apk add -q iperf3
+        - ip addr add 172.23.29.11/24 dev eth1
+        - ip link set eth1 up
+        - ip route add 172.23.0.0/16 via 172.23.29.1
+    w6:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      exec:
+        - apk add -q iperf3
+        - ip addr add 172.23.30.11/24 dev eth1
+        - ip link set eth1 up
+        - ip route add 172.23.0.0/16 via 172.23.30.1
+    w7:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      exec:
+        - apk add -q iperf3
+        - ip addr add 172.23.31.11/24 dev eth1
+        - ip link set eth1 up
+        - ip route add 172.23.0.0/16 via 172.23.31.1
+    w8:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      exec:
+        - apk add -q iperf3
+        - ip addr add 172.23.32.11/24 dev eth1
+        - ip link set eth1 up
+        - ip route add 172.23.0.0/16 via 172.23.32.1
+    # Aggregator = "Parameter Server" / AllReduce-Root (empfangende Seite)
+    agg:
+      kind: linux
+      image: alpine:3.20
+      cmd: sleep infinity
+      exec:
+        - apk add -q iperf3
+        - ip addr add 172.23.28.10/24 dev eth1
+        - ip link set eth1 up
+        - ip route add 172.23.0.0/16 via 172.23.28.1
+
+  links:
+    # Leaf ↔ Spine (zwei Pfade pro Leaf → ECMP)
+    - endpoints: ["leaf1:eth1", "spine1:eth1"]
+    - endpoints: ["leaf1:eth2", "spine2:eth1"]
+    - endpoints: ["leaf2:eth1", "spine1:eth2"]
+    - endpoints: ["leaf2:eth2", "spine2:eth2"]
+    # Leaf ↔ Hosts (w1–w4 + agg an leaf1, w5–w8 an leaf2)
+    - endpoints: ["leaf1:eth3", "w1:eth1"]
+    - endpoints: ["leaf1:eth4", "w2:eth1"]
+    - endpoints: ["leaf1:eth5", "w3:eth1"]
+    - endpoints: ["leaf1:eth6", "w4:eth1"]
+    - endpoints: ["leaf1:eth7", "agg:eth1"]
+    - endpoints: ["leaf2:eth3", "w5:eth1"]
+    - endpoints: ["leaf2:eth4", "w6:eth1"]
+    - endpoints: ["leaf2:eth5", "w7:eth1"]
+    - endpoints: ["leaf2:eth6", "w8:eth1"]

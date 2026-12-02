@@ -13,7 +13,7 @@ GNS3-/Mininet-Labs in ihren jeweiligen Unterordnern.
 | L3 | `L3_sdn_mininet/` | SDN mit Mininet/OpenFlow, eigene Topologien | Mininet, Controller (`os-ken`/ONOS) | ✅ gebaut & verifiziert (`acn-l3-mininet`, pingall 0 %) |
 | L4 | `L4_p4_intro/` | Programmierbare Data Plane: Repeater, L2-Switch, **IPv4-Routing (Szenario 2)** | containerlab, `p4c` + bmv2 (eigenes Image `acn-l4-p4`) | ✅ gebaut & verifiziert (Routing h1→h2 über 2 Switches 0 %) |
 | L5 | `L5_multipath_quic_taps/` | Multipath QUIC & Transport Services (TAPS) | containerlab (2 Pfade, `netem`), QUIC-Stack nach Didaktik-Kriterium, PyTAPS | ⏳ neu zu bauen |
-| L6 | `L6_networking_for_ai/` | Incast, Tail-Latency, ECN/PFC, ECMP vs. Packet Spraying | containerlab, FRR, `iperf3` | ⏳ neu zu bauen |
+| L6 | `L6_networking_for_ai/` | Incast, Tail-Latency, ECN/PFC, ECMP vs. Packet Spraying | containerlab, FRR, `iperf3` | ✅ gebaut & verifiziert (2026-11-22: Incast 8 vs. 2 Worker gemessen, ECN als Vertiefung) |
 
 **Grundsatzentscheidungen (S. Rieger, 2026-09-24):**
 

@@ -32,6 +32,8 @@ Labs/**/clab-*/
 Labs/**/.tls/
 Labs/**/*.state.clab.yaml
 Labs/**/authorized_keys
+# Messergebnisse der Labs (reproduzierbar via incast.sh bzw. labsheet-Aufgaben)
+Labs/**/results/
 # Arbeitsdokumente (nicht für das Repo)
 *.swp
 PLANNED-CHANGES.md
